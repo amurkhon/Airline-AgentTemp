@@ -60,6 +60,7 @@ export function useChat(): UseChatReturn {
         content: response.response,
         timestamp: new Date(),
         toolsUsed: response.tool_calls_made.length > 0 ? response.tool_calls_made : undefined,
+        toolResults: response.tool_results.length > 0 ? response.tool_results : undefined,
       };
       setMessages((prev) => [...prev, assistantMessage]);
 

@@ -4,6 +4,7 @@ export interface ChatMessage {
   content: string;
   timestamp: Date;
   toolsUsed?: string[];
+  toolResults?: ToolResult[];
   isLoading?: boolean;
 }
 
@@ -18,6 +19,13 @@ export interface ChatResponse {
   session_id: string;
   conversation_history: ConversationMessage[];
   tool_calls_made: string[];
+  tool_results: ToolResult[];
+}
+
+export interface ToolResult {
+  tool: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: any;
 }
 
 export interface ConversationMessage {

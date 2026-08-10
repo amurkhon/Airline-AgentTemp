@@ -1,8 +1,24 @@
-import { ChatMessage } from '@/lib/types';
+import { ChatMessage, ToolResult } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
+import FlightCard from '@/components/cards/FlightCard';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+}
+
+function renderToolCards(toolResults: ToolResult[]) {
+  return toolResults.map((result, index) => {
+    switch (result.tool) {
+      case 'search_flights':
+        if (result.data?.flights && result.data.flights.length > 0) {
+          return <FlightCard key={`flight-${index}`} flights={result.data.flights} />;
+        }
+        return null;
+
+      default:
+        return null;
+    }
+  });
 }
 
 export default function MessageBubble({ message }: MessageBubbleProps) {
@@ -45,6 +61,13 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
               {message.content}
             </div>
           </div>
+
+          {/* Rich Cards — only for assistant messages with tool results */}
+          {!isUser && message.toolResults && message.toolResults.length > 0 && (
+            <div className="mt-2">
+              {renderToolCards(message.toolResults)}
+            </div>
+          )}
 
           {/* Timestamp and tool info */}
           <div className={`flex items-center gap-2 mt-1 ${isUser ? 'justify-end' : 'justify-start'}`}>
