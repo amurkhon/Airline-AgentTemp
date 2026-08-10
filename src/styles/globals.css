@@ -21,4 +21,30 @@
   .chat-scrollbar::-webkit-scrollbar-thumb:hover {
     @apply bg-gray-400;
   }
+
+  /* Mobile-specific: prevent bounce/overscroll on iOS */
+  .chat-container {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* Smooth transitions */
+  .transition-height {
+    transition: height 0.2s ease;
+  }
+
+  /* Hide scrollbar on mobile but keep scrolling */
+  @media (max-width: 639px) {
+    .chat-scrollbar::-webkit-scrollbar {
+      width: 0;
+      display: none;
+    }
+  }
+}
+
+/* Fix 100vh on mobile browsers (address bar issue) */
+@supports (height: 100dvh) {
+  .h-screen {
+    height: 100dvh !important;
+  }
 }
