@@ -1,44 +1,34 @@
-import { useState } from 'react';
 import Layout from '@/components/layout/Layout';
 import ChatContainer from '@/components/chat/ChatContainer';
-import { ChatMessage } from '@/lib/types';
-import { generateMessageId } from '@/lib/utils';
+import { useChat } from '@/hooks/useChat';
 
 export default function ChatPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSendMessage = (content: string) => {
-    // Add user message
-    const userMessage: ChatMessage = {
-      id: generateMessageId(),
-      role: 'user',
-      content,
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, userMessage]);
-
-    // Simulate assistant response
-    setIsLoading(true);
-    setTimeout(() => {
-      const assistantMessage: ChatMessage = {
-        id: generateMessageId(),
-        role: 'assistant',
-        content: `This is a test response to: "${content}"\n\nThe real AI agent will be connected in Step 4.`,
-        timestamp: new Date(),
-        toolsUsed: ['search_flights'],
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-      setIsLoading(false);
-    }, 1500);
-  };
+  const { messages, isLoading, error, resetChat, sendUserMessage } = useChat();
 
   return (
     <Layout mode="chat">
+      {/* Connection error banner */}
+      {error && (
+        <div className="bg-red-50 border-b border-red-200 px-4 py-2">
+          <div className="max-w-4xl mx-auto flex items-center justify-between">
+            <p className="text-red-600 text-sm">
+              ⚠️ Connection issue — make sure the backend is running on localhost:8000
+            </p>
+            <button
+              onClick={resetChat}
+              className="text-red-500 hover:text-red-700 text-sm font-medium"
+            >
+              Reset Chat
+            </button>
+          </div>
+        </div>
+      )}
+
       <ChatContainer
         messages={messages}
         isLoading={isLoading}
-        onSendMessage={handleSendMessage}
+        onSendMessage={sendUserMessage}
+        onReset={resetChat}
       />
     </Layout>
   );
