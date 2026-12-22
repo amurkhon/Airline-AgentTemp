@@ -1,6 +1,7 @@
-import { ChatMessage, ToolResult } from '@/lib/types';
+import { ChatMessage, FlightResult, ToolResult } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
 import FlightCard from '@/components/cards/FlightCard';
+import FlightList from '@/components/cards/FlightList';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -9,11 +10,20 @@ interface MessageBubbleProps {
 function renderToolCards(toolResults: ToolResult[]) {
   return toolResults.map((result, index) => {
     switch (result.tool) {
-      case 'search_flights':
-        if (result.data?.flights && result.data.flights.length > 0) {
-          return <FlightCard key={`flight-${index}`} flights={result.data.flights} />;
-        }
-        return null;
+      case 'search_flights': {
+        const flights: FlightResult[] = result.data?.flights ?? [];
+        if (flights.length === 0) return null;
+        // A single departure gets the full card; several are shown as a plain list.
+        return flights.length === 1
+          ? <FlightCard key={`flight-${index}`} flight={flights[0]} />
+          : <FlightList key={`flight-${index}`} flights={flights} />;
+      }
+
+      case 'get_flight_status':
+        // "Not found" and error results have no flight_number.
+        return result.data?.flight_number
+          ? <FlightCard key={`status-${index}`} flight={result.data} />
+          : null;
 
       default:
         return null;
@@ -23,10 +33,12 @@ function renderToolCards(toolResults: ToolResult[]) {
 
 export default function MessageBubble({ message }: MessageBubbleProps) {
   const isUser = message.role === 'user';
+  // Flight cards and lists need the full width on phones.
+  const mobileWidth = message.toolResults ? 'max-w-full' : 'max-w-[80%]';
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`}>
-      <div className={`flex gap-3 max-w-[80%] sm:max-w-[70%] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+      <div className={`flex gap-3 ${mobileWidth} sm:max-w-[70%] ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
 
         {/* Avatar */}
         <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-semibold ${
@@ -43,8 +55,8 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
           )}
         </div>
 
-        {/* Message Content */}
-        <div>
+        {/* Message Content — min-w-0 lets cards shrink on narrow screens */}
+        <div className="min-w-0">
           {/* Name label */}
           <p className={`text-xs font-medium mb-1 ${isUser ? 'text-right text-gray-500' : 'text-left text-accent-600'}`}>
             {isUser ? 'You' : 'QanotSharq Assistant'}

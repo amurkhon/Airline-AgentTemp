@@ -46,10 +46,13 @@ export interface FlightResult {
   arrival_time: string;
   aircraft: string;
   status: string;
-  economy_price: number;
-  business_price: number;
-  economy_seats: number;
-  business_seats: number;
+  // Only in search_flights results
+  economy_price?: number | null;
+  business_price?: number | null;
+  economy_seats?: number;
+  business_seats?: number;
+  // Only in get_flight_status results
+  gate?: string | null;
 }
 
 export interface BookingResult {

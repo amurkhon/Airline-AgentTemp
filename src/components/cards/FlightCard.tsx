@@ -1,18 +1,15 @@
 import { FlightResult } from '@/lib/types';
-import { formatPrice } from '@/lib/utils';
+import {
+  formatFlightDate,
+  formatFlightTime,
+  formatPrice,
+  formatStatus,
+  getArrivalDayOffset,
+  getStatusColor,
+} from '@/lib/utils';
 
 interface FlightCardProps {
-  flights: FlightResult[];
-}
-
-function formatFlightTime(isoString: string): string {
-  const date = new Date(isoString);
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-}
-
-function formatFlightDate(isoString: string): string {
-  const date = new Date(isoString);
-  return date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  flight: FlightResult;
 }
 
 function getFlightDuration(departure: string, arrival: string): string {
@@ -24,23 +21,12 @@ function getFlightDuration(departure: string, arrival: string): string {
   return `${hours}h ${minutes}m`;
 }
 
-function getStatusColor(status: string): string {
-  switch (status.toLowerCase()) {
-    case 'scheduled': return 'bg-green-100 text-green-700';
-    case 'delayed': return 'bg-amber-100 text-amber-700';
-    case 'departed': return 'bg-blue-100 text-blue-700';
-    case 'arrived': return 'bg-gray-100 text-gray-600';
-    case 'cancelled': return 'bg-red-100 text-red-700';
-    case 'boarding': return 'bg-purple-100 text-purple-700';
-    default: return 'bg-gray-100 text-gray-600';
-  }
-}
-
-function SingleFlightCard({ flight }: { flight: FlightResult }) {
+export default function FlightCard({ flight }: FlightCardProps) {
   const duration = getFlightDuration(flight.departure_time, flight.arrival_time);
+  const arrivalDayOffset = getArrivalDayOffset(flight.departure_time, flight.arrival_time);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
+    <div className="my-3 w-[26rem] max-w-full bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
       {/* Header */}
       <div className="bg-primary-950 px-4 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -50,7 +36,7 @@ function SingleFlightCard({ flight }: { flight: FlightResult }) {
           <span className="text-white font-semibold text-sm">{flight.flight_number}</span>
         </div>
         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${getStatusColor(flight.status)}`}>
-          {flight.status.charAt(0).toUpperCase() + flight.status.slice(1)}
+          {formatStatus(flight.status)}
         </span>
       </div>
 
@@ -82,7 +68,12 @@ function SingleFlightCard({ flight }: { flight: FlightResult }) {
 
           {/* Arrival */}
           <div className="text-center">
-            <p className="text-2xl font-bold text-gray-800">{formatFlightTime(flight.arrival_time)}</p>
+            <p className="text-2xl font-bold text-gray-800">
+              {formatFlightTime(flight.arrival_time)}
+              {arrivalDayOffset > 0 && (
+                <sup className="ml-0.5 text-xs font-medium text-gray-500">+{arrivalDayOffset}</sup>
+              )}
+            </p>
             <p className="text-sm font-semibold text-primary-500">{flight.destination}</p>
             <p className="text-xs text-gray-500">{flight.destination_city}</p>
           </div>
@@ -99,36 +90,29 @@ function SingleFlightCard({ flight }: { flight: FlightResult }) {
                 🛩️ {flight.aircraft}
               </span>
             )}
+            {flight.gate && (
+              <span className="text-xs text-gray-500">
+                Gate {flight.gate}
+              </span>
+            )}
           </div>
         </div>
 
         {/* Prices */}
-        <div className="grid grid-cols-2 gap-3 mt-3">
-          <div className="bg-gray-50 rounded-lg p-3 text-center">
-            <p className="text-xs text-gray-500 mb-1">Economy</p>
-            <p className="text-lg font-bold text-gray-800">{formatPrice(flight.economy_price)}</p>
-            <p className="text-xs text-gray-400">{flight.economy_seats} seats</p>
+        {flight.economy_price != null && flight.business_price != null && (
+          <div className="grid grid-cols-2 gap-3 mt-3">
+            <div className="bg-gray-50 rounded-lg p-3 text-center">
+              <p className="text-xs text-gray-500 mb-1">Economy</p>
+              <p className="text-lg font-bold text-gray-800">{formatPrice(flight.economy_price)}</p>
+              <p className="text-xs text-gray-400">{flight.economy_seats} seats</p>
+            </div>
+            <div className="bg-accent-50 rounded-lg p-3 text-center border border-accent-200">
+              <p className="text-xs text-accent-600 mb-1">Business</p>
+              <p className="text-lg font-bold text-accent-700">{formatPrice(flight.business_price)}</p>
+              <p className="text-xs text-accent-500">{flight.business_seats} seats</p>
+            </div>
           </div>
-          <div className="bg-accent-50 rounded-lg p-3 text-center border border-accent-200">
-            <p className="text-xs text-accent-600 mb-1">Business</p>
-            <p className="text-lg font-bold text-accent-700">{formatPrice(flight.business_price)}</p>
-            <p className="text-xs text-accent-500">{flight.business_seats} seats</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function FlightCard({ flights }: FlightCardProps) {
-  if (!flights || flights.length === 0) return null;
-
-  return (
-    <div className="my-3">
-      <div className="grid grid-cols-1 gap-3">
-        {flights.map((flight, index) => (
-          <SingleFlightCard key={`${flight.flight_number}-${index}`} flight={flight} />
-        ))}
+        )}
       </div>
     </div>
   );
