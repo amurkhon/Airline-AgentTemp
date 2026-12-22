@@ -20,8 +20,8 @@ export default function Layout({ children, mode = 'default' }: LayoutProps) {
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <Header />
+    <div className="relative flex flex-col min-h-screen">
+      <Header overlay />
       <main className="flex-1">
         {children}
       </main>

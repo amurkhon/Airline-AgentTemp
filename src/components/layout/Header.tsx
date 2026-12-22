@@ -1,62 +1,41 @@
+import BrandMark from '@/components/brand/BrandMark';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 
-export default function Header() {
+const LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/chat', label: 'AI Assistant' },
+];
+
+/** On the home page the header lies on the cabin wall, over the hero. */
+export default function Header({ overlay = false }: { overlay?: boolean }) {
   const router = useRouter();
 
   return (
-    <header className="bg-primary-950 border-b border-primary-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+    <header className={overlay ? 'absolute inset-x-0 top-0 z-10' : 'bg-surface border-b border-line'}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 h-16">
+        <Link href="/" className="flex items-center gap-3 rounded-lg">
+          <BrandMark size={42} />
+          <span className="text-lg font-extrabold tracking-tight">QanotSharq</span>
+        </Link>
 
-          {/* Logo / Brand */}
-          <Link href="/" className="flex items-center gap-3 group">
-            {/* Plane icon */}
-            <div className="w-10 h-10 bg-accent-500 rounded-lg flex items-center justify-center transform group-hover:scale-105 transition-transform">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="white"
-                className="w-6 h-6"
+        <nav className="flex items-center gap-1">
+          {LINKS.map(({ href, label }) => {
+            const active = router.pathname === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                className={`px-3 sm:px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                  active ? 'bg-ink text-white' : 'hover:bg-ink/10'
+                }`}
               >
-                <path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-white font-bold text-lg leading-tight">QanotSharq</h1>
-              <p className="text-accent-400 text-xs font-medium tracking-wider">WINGS OF THE EAST</p>
-            </div>
-          </Link>
-
-          {/* Navigation */}
-          <nav className="flex items-center gap-2">
-            <Link
-              href="/"
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                router.pathname === '/'
-                  ? 'bg-primary-800 text-white'
-                  : 'text-primary-300 hover:text-white hover:bg-primary-900'
-              }`}
-            >
-              Home
-            </Link>
-            <Link
-              href="/chat"
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                router.pathname === '/chat'
-                  ? 'bg-accent-500 text-white'
-                  : 'text-primary-300 hover:text-white hover:bg-primary-900'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                  <path fillRule="evenodd" d="M10 2c-2.236 0-4.43.18-6.57.524C1.993 2.755 1 4.014 1 5.426v5.148c0 1.413.993 2.67 2.43 2.902 1.168.188 2.352.327 3.55.414.28.02.521.18.642.413l1.713 3.293a.75.75 0 0 0 1.33 0l1.713-3.293a.783.783 0 0 1 .642-.413 41.102 41.102 0 0 0 3.55-.414c1.437-.231 2.43-1.49 2.43-2.902V5.426c0-1.413-.993-2.67-2.43-2.902A41.289 41.289 0 0 0 10 2ZM6.75 6a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 2.5a.75.75 0 0 0 0 1.5h3.5a.75.75 0 0 0 0-1.5h-3.5Z" clipRule="evenodd" />
-                </svg>
-                AI Assistant
-              </span>
-            </Link>
-          </nav>
-        </div>
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </header>
   );

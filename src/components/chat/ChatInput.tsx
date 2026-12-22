@@ -43,7 +43,7 @@ export default function ChatInput({ onSend, disabled = false, placeholder = 'Typ
   };
 
   return (
-    <div className="border-t border-gray-200 bg-white px-4 py-3">
+    <div className="border-t border-line bg-cabin px-4 py-3">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-end gap-3">
           {/* Textarea */}
@@ -55,8 +55,9 @@ export default function ChatInput({ onSend, disabled = false, placeholder = 'Typ
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
               disabled={disabled}
+              aria-label="Message"
               rows={1}
-              className="w-full resize-none rounded-xl border border-gray-300 bg-chat-input px-4 py-3 pr-4 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="block w-full resize-none rounded-xl border border-line bg-surface px-4 py-3 pr-4 text-sm text-ink placeholder-muted focus:outline-none focus:ring-2 focus:ring-primary-400/40 focus:border-primary-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             />
           </div>
 
@@ -64,7 +65,7 @@ export default function ChatInput({ onSend, disabled = false, placeholder = 'Typ
           <button
             onClick={handleSend}
             disabled={disabled || !input.trim()}
-            className="flex-shrink-0 w-11 h-11 bg-primary-500 hover:bg-primary-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-xl flex items-center justify-center transition-colors"
+            className="flex-shrink-0 w-11 h-11 bg-accent-400 hover:bg-accent-300 disabled:bg-primary-200 disabled:cursor-not-allowed text-ink rounded-xl flex items-center justify-center transition-colors"
             aria-label="Send message"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
@@ -74,7 +75,7 @@ export default function ChatInput({ onSend, disabled = false, placeholder = 'Typ
         </div>
 
         {/* Helper text */}
-        <p className="text-xs text-gray-400 mt-2 text-center">
+        <p className="text-xs text-muted mt-2 text-center">
           Press Enter to send · Shift+Enter for new line · Supports English, O&apos;zbek, 한국어, Русский
         </p>
       </div>

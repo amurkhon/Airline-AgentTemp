@@ -1,3 +1,5 @@
+import SkyCanvas from '@/components/sky/SkyCanvas';
+
 interface WelcomeMessageProps {
   onQuickAction: (message: string) => void;
 }
@@ -5,52 +7,46 @@ interface WelcomeMessageProps {
 export default function WelcomeMessage({ onQuickAction }: WelcomeMessageProps) {
   const quickActions = [
     {
-      label: '✈️ Search Flights',
+      label: 'Search flights',
       message: 'Find flights from Tashkent to Seoul tomorrow',
-      color: 'bg-blue-50 border-blue-200 hover:bg-blue-100 text-blue-700',
     },
     {
-      label: '📋 Check Booking',
+      label: 'Check a booking',
       message: 'I want to check my booking status',
-      color: 'bg-amber-50 border-amber-200 hover:bg-amber-100 text-amber-700',
     },
     {
-      label: '🛫 Flight Status',
+      label: 'Flight status',
       message: 'What is the status of flight QS-101?',
-      color: 'bg-green-50 border-green-200 hover:bg-green-100 text-green-700',
     },
     {
-      label: "🌐 O'zbekcha",
+      label: "O'zbekcha",
       message: 'Assalomu alaykum! Toshkentdan Dubayga parvozlar bormi?',
-      color: 'bg-purple-50 border-purple-200 hover:bg-purple-100 text-purple-700',
     },
   ];
 
   return (
-    <div className="flex flex-col items-center justify-center h-full px-4 py-12">
-      {/* Logo */}
-      <div className="w-16 h-16 bg-accent-500 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-accent-500/20">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" className="w-8 h-8">
-          <path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z" />
-        </svg>
+    <div className="flex flex-col items-center justify-center min-h-full px-4 py-10">
+      <div className="relative shrink-0 w-24 h-32 mt-6 mb-5 rounded-[3.2rem] sky-bezel">
+        <SkyCanvas className="absolute inset-0 w-full h-full rounded-[inherit]" />
+        <div className="sky-depth absolute inset-0 rounded-[inherit]" />
       </div>
 
-      {/* Title */}
-      <h2 className="text-2xl font-bold text-gray-800 mb-2">QanotSharq AI Assistant</h2>
-      <p className="text-gray-500 text-center max-w-md mb-8">
-        Welcome! I can help you search flights, check bookings, and get flight status updates.
-        I speak English, O&apos;zbek, 한국어, and Русский.
+      <h1 className="mt-9 text-3xl sm:text-4xl font-extrabold tracking-[-0.035em] text-center">Where are you flying?</h1>
+      <p className="mt-3 text-muted text-center max-w-md">
+        I can search flights, check bookings and look up flight status.
+        Write in English, O&apos;zbek, 한국어 or Русский.
       </p>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
+      <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl">
         {quickActions.map((action) => (
           <button
             key={action.label}
             onClick={() => onQuickAction(action.message)}
-            className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-medium transition-colors text-left ${action.color}`}
+            className="flex flex-col justify-start px-4 py-3 rounded-xl border border-line bg-surface hover:border-ink transition-colors text-left"
           >
-            {action.label}
+            <span className="block font-semibold">{action.label}</span>
+            <span className="block mt-0.5 text-sm text-muted">{action.message}</span>
           </button>
         ))}
       </div>

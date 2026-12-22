@@ -1,14 +1,116 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 @config "../../tailwind.config.ts";
 
 @layer base {
   body {
-    @apply font-sans antialiased text-gray-900 bg-white;
+    @apply font-sans antialiased text-ink bg-cabin;
   }
 }
 
 @layer components {
+  /*
+   * Home page window. --p goes from 0 (window in the cabin wall) to 1 (open sky).
+   * The insets describe the window; at --p: 1 they are all zero.
+   */
+  .sky-hero {
+    --p: 0;
+    --ww: min(54vw, 29svh);
+    --top: 55%;
+    --bottom: 6%;
+    --left: calc(50% - var(--ww) / 2);
+    --right: calc(50% - var(--ww) / 2);
+  }
+  @media (min-width: 1024px) {
+    .sky-hero {
+      --ww: min(47svh, 34vw);
+      --top: 16%;
+      --bottom: 14%;
+      --left: calc(90% - var(--ww));
+      --right: 10%;
+    }
+  }
+  .sky-cut {
+    clip-path: inset(
+      calc(var(--top) * (1 - var(--p))) calc(var(--right) * (1 - var(--p)))
+      calc(var(--bottom) * (1 - var(--p))) calc(var(--left) * (1 - var(--p)))
+      round calc(var(--ww) * 0.46 * (1 - var(--p)))
+    );
+  }
+  .sky-frame {
+    position: absolute;
+    top: calc(var(--top) * (1 - var(--p)));
+    right: calc(var(--right) * (1 - var(--p)));
+    bottom: calc(var(--bottom) * (1 - var(--p)));
+    left: calc(var(--left) * (1 - var(--p)));
+    border-radius: calc(var(--ww) * 0.46 * (1 - var(--p)));
+  }
+  .sky-bezel {
+    box-shadow:
+      0 0 0 10px #f8f9fb,
+      0 0 0 11px #bcc5cf,
+      0 0 0 30px #dde2e8,
+      0 0 0 31px #f8f9fb,
+      0 24px 50px 26px rgb(14 22 36 / 0.16);
+  }
+  .sky-depth {
+    box-shadow:
+      inset 0 0 0 2px rgb(14 22 36 / 0.35),
+      inset 0 14px 34px rgb(14 22 36 / 0.45),
+      inset 0 -4px 14px rgb(255 255 255 / 0.35);
+    opacity: calc(1 - var(--p) * 1.6);
+  }
+  .sky-shade {
+    background: repeating-linear-gradient(#eef1f4 0 22px, #dfe4ea 22px 24px);
+    transform: translateY(-102%);
+  }
+
+  /* Plane on a flight card, half way along its arc */
+  .route-plane {
+    offset-path: path('M4 32 Q60 -8 116 32');
+    offset-distance: 50%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sky-shade {
+      animation: shade-up 1.8s cubic-bezier(0.7, 0, 0.2, 1) 0.4s backwards;
+    }
+    .route-plane {
+      animation: route-fly 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+    .group:hover .route-plane {
+      animation-name: route-fly-again;
+    }
+    .taxi-plane {
+      animation: taxi 1.7s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+    }
+    .message-in {
+      animation: message-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .flap {
+      animation: flap 0.09s ease-out;
+    }
+  }
+  @keyframes shade-up {
+    from { transform: translateY(0); }
+  }
+  @keyframes route-fly {
+    from { offset-distance: 0%; }
+  }
+  @keyframes route-fly-again {
+    from { offset-distance: 0%; }
+  }
+  @keyframes taxi {
+    0% { transform: translateX(0); opacity: 0; }
+    20%, 75% { opacity: 1; }
+    100% { transform: translateX(76px); opacity: 0; }
+  }
+  @keyframes message-in {
+    from { transform: translateY(10px); opacity: 0; }
+  }
+  @keyframes flap {
+    from { transform: rotateX(-80deg); }
+  }
+
   .chat-scrollbar::-webkit-scrollbar {
     width: 6px;
   }
@@ -16,10 +118,10 @@
     @apply bg-transparent;
   }
   .chat-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full;
+    @apply bg-line rounded-full;
   }
   .chat-scrollbar::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-400;
+    @apply bg-primary-300;
   }
 
   /* Mobile-specific: prevent bounce/overscroll on iOS */

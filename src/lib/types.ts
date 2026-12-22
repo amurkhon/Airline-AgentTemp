@@ -3,7 +3,6 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
-  toolsUsed?: string[];
   toolResults?: ToolResult[];
   isLoading?: boolean;
 }
@@ -62,7 +61,6 @@ export interface BookingResult {
     first_name: string;
     last_name: string;
     email: string;
-    passport_no: string;
   };
   flight: {
     flight_number: string;
@@ -77,6 +75,6 @@ export interface BookingResult {
   fare_class: string;
   seat_number: string;
   baggage_kg: number;
-  total_price: number;
+  total_price: number | null;
   booked_at: string;
 }

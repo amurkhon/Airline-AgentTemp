@@ -71,10 +71,17 @@ export function getArrivalDayOffset(departure: string, arrival: string): number 
   return Math.round((day(arrival) - day(departure)) / (1000 * 60 * 60 * 24));
 }
 
+export function getFlightDuration(departure: string, arrival: string): string {
+  const minutes = Math.floor((Date.parse(arrival) - Date.parse(departure)) / (1000 * 60));
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 export function getStatusColor(status: string): string {
   switch (status.toLowerCase()) {
-    case 'scheduled': return 'bg-green-100 text-green-700';
-    case 'delayed': return 'bg-amber-100 text-amber-700';
+    case 'scheduled': return 'bg-green-100 text-green-800';
+    case 'confirmed': return 'bg-green-100 text-green-800';
+    case 'checked_in': return 'bg-blue-100 text-blue-700';
+    case 'delayed': return 'bg-amber-100 text-amber-800';
     case 'departed': return 'bg-blue-100 text-blue-700';
     case 'arrived': return 'bg-gray-100 text-gray-600';
     case 'cancelled': return 'bg-red-100 text-red-700';
@@ -84,5 +91,5 @@ export function getStatusColor(status: string): string {
 }
 
 export function formatStatus(status: string): string {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return (status.charAt(0).toUpperCase() + status.slice(1)).replace(/_/g, ' ');
 }
