@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import FlyingPlane from './FlyingPlane';
 import SkyCanvas from '@/components/sky/SkyCanvas';
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -67,6 +68,7 @@ export default function SkyHero() {
           >
             Ten cities, one sky
           </motion.p>
+          <FlyingPlane timeRef={timeRef} visibleRef={windowRef} />
         </div>
         <div className="sky-frame sky-depth pointer-events-none" />
       </div>

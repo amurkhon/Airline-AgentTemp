@@ -1,5 +1,6 @@
 import { RefObject, useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
+import { byTime, FOCAL, HORIZON, SKY, sunDirection, sunlight } from '@/lib/sky';
 
 interface SkyCanvasProps {
   className?: string;
@@ -15,7 +16,9 @@ const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FRAGMENT = `
 precision highp float;
 uniform vec2 res, centre;
-uniform float time, day, sunX;
+uniform vec3 zenith, horizon, lit, shade, sun;
+uniform float time, sunny;
+const vec3 EYE = vec3(0., 1.35, 0.);
 
 float hash(vec3 p) {
   p = fract(p * .3183099 + .1);
@@ -31,43 +34,49 @@ float noise(vec3 x) {
     f.z);
 }
 float density(vec3 p, float detail) {
-  vec3 q = p * 1.5 + vec3(time * .22, 0., time * .03);
+  vec3 q = p * 1.5 + vec3(-time * .16, 0., time * .03);
   float f = .5 * noise(q);
   f += .25 * noise(q * 2.02 + 3.1);
   f += .125 * noise(q * 4.1 + 7.7);
-  if (detail > .5) f += .0625 * noise(q * 8.3 + 1.3);
+  if (detail > 0.) f += .0625 * detail * noise(q * 8.3 + 1.3);
   return clamp(-p.y * 1.15 - 1.02 + 2.9 * f, 0., 1.);
-}
-vec3 byTime(vec3 dawn, vec3 dusk, vec3 night) {
-  return day < .6 ? mix(dawn, dusk, day / .6) : mix(dusk, night, (day - .6) / .4);
 }
 void main() {
   vec2 uv = 2. * (gl_FragCoord.xy - centre) / res.y;
-  vec3 rd = normalize(vec3(uv, 1.7));
-  vec3 sun = normalize(vec3(sunX, mix(.11, -.04, min(day / .6, 1.)), 1.));
-
-  vec3 zenith  = byTime(vec3(.13,.30,.60), vec3(.10,.13,.34), vec3(.020,.040,.085));
-  vec3 horizon = byTime(vec3(1.,.74,.55),  vec3(1.,.43,.24),  vec3(.09,.15,.28));
-  vec3 lit     = byTime(vec3(1.,.90,.82),  vec3(1.,.60,.44),  vec3(.22,.29,.44));
-  vec3 shade   = byTime(vec3(.42,.50,.70), vec3(.24,.22,.40), vec3(.027,.055,.106));
+  vec3 rd = normalize(vec3(uv, ${FOCAL.toFixed(2)}));
 
   float up = max(rd.y, 0.);
   vec3 sky = mix(horizon, zenith, 1. - exp(-up * 5.));
-  float glow = max(dot(rd, sun), 0.), sunny = 1. - smoothstep(.6, 1., day);
-  sky += lit * sunny * (.22 * pow(glow, 14.) + .25 * pow(glow, 260.) + 1.2 * smoothstep(.99935, .9996, glow));
+  float glow = max(dot(rd, sun), 0.);
+  sky += lit * sunny * (.22 * pow(glow, 14.) + .25 * pow(glow, 260.));
+  // The sun sinks into the haze above the horizon
+  sky += lit * sunny * 1.2 * smoothstep(.99935, .9996, glow) * smoothstep(0., .06, rd.y);
   // What the far clouds fade into: the sky right at the horizon
   float low = max(dot(normalize(vec3(rd.x, 0., rd.z)), sun), 0.);
   vec3 haze = horizon + lit * sunny * (.22 * pow(low, 14.) + .25 * pow(low, 260.));
 
   vec3 col = sky;
   if (rd.y < -.002) {
-    float t = .45 / -rd.y;
-    t += .08 * t * hash(vec3(gl_FragCoord.xy, 1.));
+    float t = .45 / -rd.y, stride = 0., before = 0.;
     vec4 acc = vec4(0.);
     for (int i = 0; i < 56; i++) {
-      vec3 p = vec3(0., 1.35, 0.) + rd * t;
+      vec3 p = EYE + rd * t;
       if (acc.a > .98 || p.y < -.7 || t > 40.) break;
-      float d = density(p, t < 9. ? 1. : 0.);
+      // Fine detail further away would be smaller than a step and turn into grain
+      float detail = 1. - smoothstep(1.2, 4., t);
+      float d = density(p, detail);
+      if (d > .01 && before <= .01 && stride > 0.) {
+        // Just flew into a cloud: go back to its edge. Otherwise every ray would first
+        // sample it at a different depth, and that shows up as stripes.
+        float outside = t - stride;
+        for (int k = 0; k < 5; k++) {
+          float middle = .5 * (outside + t);
+          if (density(EYE + rd * middle, detail) > .01) t = middle; else outside = middle;
+        }
+        p = EYE + rd * t;
+        d = density(p, detail);
+      }
+      before = d;
       if (d > .01) {
         float light = clamp((d - density(p + .32 * sun, 0.)) / .45, 0., 1.);
         vec3 c = mix(shade, lit, .02 + .42 * clamp(p.y + .1, 0., 1.) + .85 * light);
@@ -75,7 +84,8 @@ void main() {
         float a = min(d * 1.3, 1.) * .8;
         acc += vec4(c * a, a) * (1. - acc.a);
       }
-      t += max(.055, .036 * t);
+      stride = max(.055, .036 * t);
+      t += stride;
     }
     col = acc.rgb + mix(shade, haze, smoothstep(-.22, -.03, rd.y)) * (1. - acc.a);
   }
@@ -120,9 +130,10 @@ export default function SkyCanvas({ className = '', timeRef, visibleRef }: SkyCa
     const uniform = (name: string) => gl.getUniformLocation(program, name);
     const res = uniform('res');
     const centre = uniform('centre');
-    const sunX = uniform('sunX');
     const time = uniform('time');
-    const day = uniform('day');
+    const sun = uniform('sun');
+    const sunny = uniform('sunny');
+    const colours = Object.entries(SKY).map(([name, stops]) => [uniform(name), stops] as const);
 
     const draw = (now: number) => {
       const box = canvas.getBoundingClientRect();
@@ -150,11 +161,13 @@ export default function SkyCanvas({ className = '', timeRef, visibleRef }: SkyCa
       gl.uniform2f(
         centre,
         (view.left + view.width / 2 - box.left) * scale,
-        (box.bottom - view.top - view.height * 0.4) * scale
+        (box.bottom - view.top - view.height * HORIZON) * scale
       );
-      gl.uniform1f(sunX, (0.4 * view.width) / box.height / 1.7);
       gl.uniform1f(time, reduceMotion ? 20 : 20 + now / 1000);
-      gl.uniform1f(day, timeRef?.current ?? 0);
+      const day = timeRef?.current ?? 0;
+      gl.uniform3fv(sun, sunDirection(view.width, box.height, day));
+      gl.uniform1f(sunny, sunlight(day));
+      colours.forEach(([location, stops]) => gl.uniform3fv(location, byTime(stops, day)));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
@@ -181,6 +194,8 @@ export default function SkyCanvas({ className = '', timeRef, visibleRef }: SkyCa
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener('resize', once);
+      // The browser allows only a few of these at once, so hand it back when leaving the page.
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [reduceMotion, timeRef, visibleRef]);
 

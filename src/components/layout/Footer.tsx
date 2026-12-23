@@ -8,7 +8,21 @@ export default function Footer() {
           <BrandMark size={40} className="text-white" />
           <span className="font-bold text-white">QanotSharq Airlines</span>
         </div>
-        <p className="text-sm">© {new Date().getFullYear()} QanotSharq Airlines. AI-powered customer service.</p>
+        <div className="text-sm sm:text-right">
+          <p className="text-sm">© {new Date().getFullYear()} QanotSharq Airlines. AI-powered customer service.</p>
+          {/* Required by the model's licence */}
+          <p className="mt-1 text-xs text-primary-300">
+            3D aircraft based on{' '}
+            <a className="underline" href="https://sketchfab.com/3d-models/boeing-787-da562eeb72dc42b7b6b929ad2708ec4e">
+              “Boeing 787” by Twardun
+            </a>
+            ,{' '}
+            <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">
+              CC BY 4.0
+            </a>
+            , repainted
+          </p>
+        </div>
       </div>
     </footer>
   );
