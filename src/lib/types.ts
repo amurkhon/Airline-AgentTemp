@@ -70,7 +70,6 @@ export interface BookingResult {
   passenger: {
     first_name: string;
     last_name: string;
-    email: string;
   };
   flight: {
     flight_number: string;
