@@ -1,30 +1,79 @@
-import { useState, useCallback, useRef } from 'react';
-import { ChatMessage, ConversationMessage } from '@/lib/types';
-import { sendMessage } from '@/lib/api';
-import { getSessionId, resetSession, generateMessageId } from '@/lib/utils';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { CancellationStatus, ChatMessage, StoredMessage } from '@/lib/types';
+import { answerCancellation as postAnswer, ApiError, fetchMessages, sendMessage } from '@/lib/api';
+import { clearSessionId, generateMessageId, getSessionId, saveSessionId } from '@/lib/utils';
 
 interface UseChatReturn {
   messages: ChatMessage[];
   isLoading: boolean;
+  /** True until the stored conversation, if any, has been loaded. */
+  isRestoring: boolean;
   error: string | null;
-  sessionId: string;
   sendUserMessage: (content: string) => Promise<void>;
+  answerCancellation: (cancellationId: string, answer: 'confirm' | 'decline') => Promise<void>;
   resetChat: () => void;
-  clearError: () => void;
+}
+
+function toChatMessage(stored: StoredMessage): ChatMessage {
+  return {
+    id: String(stored.id),
+    role: stored.role,
+    content: stored.content,
+    timestamp: new Date(stored.created_at),
+    toolResults: stored.tool_results.length > 0 ? stored.tool_results : undefined,
+  };
+}
+
+function withStatuses(messages: ChatMessage[], statuses: Map<string, CancellationStatus>): ChatMessage[] {
+  return messages.map((message) => ({
+    ...message,
+    toolResults: message.toolResults?.map((result) => {
+      const status = statuses.get(result.data?.cancellation_id);
+      return status ? { ...result, data: { ...result.data, cancellation_status: status } } : result;
+    }),
+  }));
 }
 
 export function useChat(): UseChatReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string>(() => getSessionId());
 
-  // Store conversation history in OpenAI format (for API calls)
-  // This is separate from ChatMessage[] which is for UI display
-  const conversationHistoryRef = useRef<ConversationMessage[]>([]);
+  // Goes up with every "New Chat", so a late reply to the old chat is ignored.
+  const chatNumberRef = useRef(0);
+
+  // The conversation lives on the server: load it after a page refresh.
+  useEffect(() => {
+    let isActive = true;
+    const chatNumber = chatNumberRef.current;
+
+    async function restore() {
+      const sessionId = getSessionId();
+      try {
+        const stored = sessionId ? await fetchMessages(sessionId) : [];
+        if (isActive && chatNumber === chatNumberRef.current) {
+          setMessages((prev) => [...stored.map(toChatMessage), ...prev]);
+        }
+      } catch (err) {
+        if (!isActive || chatNumber !== chatNumberRef.current) return;
+        if (err instanceof ApiError && err.status === 404) {
+          if (getSessionId() === sessionId) clearSessionId(); // the server doesn't know this session
+        } else {
+          setError(err instanceof Error ? err.message : 'Could not load the conversation');
+        }
+      } finally {
+        if (isActive) setIsRestoring(false);
+      }
+    }
+
+    restore();
+    return () => { isActive = false; };
+  }, []);
 
   const sendUserMessage = useCallback(async (content: string) => {
     if (!content.trim() || isLoading) return;
+    const chatNumber = chatNumberRef.current;
 
     // Clear any previous error
     setError(null);
@@ -42,16 +91,11 @@ export function useChat(): UseChatReturn {
     setIsLoading(true);
 
     try {
-      const response = await sendMessage({
-        message: content.trim(),
-        session_id: sessionId,
-        conversation_history: conversationHistoryRef.current.length > 0
-          ? conversationHistoryRef.current
-          : undefined,
-      });
+      const response = await sendMessage({ message: content.trim(), session_id: getSessionId() });
+      if (chatNumber !== chatNumberRef.current) return;
 
-      // 3. Update conversation history from API response
-      conversationHistoryRef.current = response.conversation_history;
+      // 3. The server creates the session with the first message
+      saveSessionId(response.session_id);
 
       // 4. Add assistant message to UI
       const assistantMessage: ChatMessage = {
@@ -64,6 +108,7 @@ export function useChat(): UseChatReturn {
       setMessages((prev) => [...prev, assistantMessage]);
 
     } catch (err) {
+      if (chatNumber !== chatNumberRef.current) return;
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
       setError(errorMessage);
 
@@ -76,30 +121,45 @@ export function useChat(): UseChatReturn {
       };
       setMessages((prev) => [...prev, errorBubble]);
     } finally {
-      setIsLoading(false);
+      if (chatNumber === chatNumberRef.current) setIsLoading(false);
     }
-  }, [isLoading, sessionId]);
+  }, [isLoading]);
+
+  const answerCancellation = useCallback(async (cancellationId: string, answer: 'confirm' | 'decline') => {
+    const sessionId = getSessionId();
+    if (!sessionId) throw new Error('This chat has ended');
+
+    try {
+      const { status } = await postAnswer(sessionId, cancellationId, answer);
+      setMessages((prev) => withStatuses(prev, new Map([[cancellationId, status]])));
+    } catch (err) {
+      // Refused, e.g. expired or answered in another tab: show what the server has now.
+      if (err instanceof ApiError) {
+        const stored = await fetchMessages(sessionId).catch(() => []);
+        const statuses = new Map(stored.flatMap((m) => m.tool_results)
+          .filter(({ data }) => data?.cancellation_id)
+          .map(({ data }) => [data.cancellation_id, data.cancellation_status]));
+        setMessages((prev) => withStatuses(prev, statuses));
+      }
+      throw err;
+    }
+  }, []);
 
   const resetChat = useCallback(() => {
+    chatNumberRef.current += 1;
+    clearSessionId();
     setMessages([]);
     setError(null);
     setIsLoading(false);
-    conversationHistoryRef.current = [];
-    const newSessionId = resetSession();
-    setSessionId(newSessionId);
-  }, []);
-
-  const clearError = useCallback(() => {
-    setError(null);
   }, []);
 
   return {
     messages,
     isLoading,
+    isRestoring,
     error,
-    sessionId,
     sendUserMessage,
+    answerCancellation,
     resetChat,
-    clearError,
   };
 }

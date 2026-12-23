@@ -1,22 +1,18 @@
 import { v4 as uuidv4 } from 'uuid';
 
-export function getSessionId(): string {
-  if (typeof window === 'undefined') return uuidv4();
+const SESSION_KEY = 'qanotsharq_session_id';
 
-  let sessionId = localStorage.getItem('qanotsharq_session_id');
-  if (!sessionId) {
-    sessionId = uuidv4();
-    localStorage.setItem('qanotsharq_session_id', sessionId);
-  }
-  return sessionId;
+/** The session ID the server gave us, or undefined before the first reply. */
+export function getSessionId(): string | undefined {
+  return localStorage.getItem(SESSION_KEY) ?? undefined;
 }
 
-export function resetSession(): string {
-  const newId = uuidv4();
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('qanotsharq_session_id', newId);
-  }
-  return newId;
+export function saveSessionId(sessionId: string): void {
+  localStorage.setItem(SESSION_KEY, sessionId);
+}
+
+export function clearSessionId(): void {
+  localStorage.removeItem(SESSION_KEY);
 }
 
 export function generateMessageId(): string {

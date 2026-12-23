@@ -9,14 +9,13 @@ export interface ChatMessage {
 
 export interface ChatRequest {
   message: string;
-  session_id: string;
-  conversation_history?: ConversationMessage[];
+  /** Left out in the first message; the server creates the session. */
+  session_id?: string;
 }
 
 export interface ChatResponse {
   response: string;
   session_id: string;
-  conversation_history: ConversationMessage[];
   tool_calls_made: string[];
   tool_results: ToolResult[];
 }
@@ -27,12 +26,23 @@ export interface ToolResult {
   data: any;
 }
 
-export interface ConversationMessage {
-  role: string;
-  content: string | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  tool_calls?: any[];
-  tool_call_id?: string;
+export interface StoredMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+  tool_results: ToolResult[];
+}
+
+export type CancellationStatus = 'pending' | 'cancelled' | 'kept' | 'expired';
+
+/** cancel_booking result: nothing is cancelled until the user presses the button. */
+export interface CancellationRequest {
+  requires_confirmation: true;
+  cancellation_id: string;
+  cancellation_status: CancellationStatus;
+  expires_at: string;
+  booking: BookingResult;
 }
 
 export interface FlightResult {

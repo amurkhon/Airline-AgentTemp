@@ -1,24 +1,21 @@
-import { BookingResult, ChatMessage, FlightResult, ToolResult } from '@/lib/types';
+import { ChatMessage, FlightResult, ToolResult } from '@/lib/types';
 import { formatTime } from '@/lib/utils';
 import FlightCard from '@/components/cards/FlightCard';
 import FlightList from '@/components/cards/FlightList';
 import BookingCard from '@/components/cards/BookingCard';
+import CancellationCard, { AnswerCancellation } from '@/components/cards/CancellationCard';
 import BrandMark from '@/components/brand/BrandMark';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  onAnswerCancellation: AnswerCancellation;
 }
 
-// A booking looked up and cancelled in the same turn was fetched before the
-// cancellation, so its own status is out of date.
-function withCancellation(booking: BookingResult, toolResults: ToolResult[]): BookingResult {
-  const cancelled = toolResults.some(
-    ({ tool, data }) => tool === 'cancel_booking' && data?.success && data.pnr_code === booking.pnr_code
-  );
-  return cancelled ? { ...booking, status: 'cancelled' } : booking;
-}
+function renderToolCards(toolResults: ToolResult[], onAnswerCancellation: AnswerCancellation) {
+  // The cancellation card already shows the booking; don't show it twice.
+  const hasCancellationCard = (pnrCode: string) =>
+    toolResults.some(({ tool, data }) => tool === 'cancel_booking' && data?.booking?.pnr_code === pnrCode);
 
-function renderToolCards(toolResults: ToolResult[]) {
   return toolResults.map((result, index) => {
     switch (result.tool) {
       case 'search_flights': {
@@ -38,8 +35,14 @@ function renderToolCards(toolResults: ToolResult[]) {
 
       case 'get_booking':
         // "Not found" and error results have no pnr_code.
-        return result.data?.pnr_code
-          ? <BookingCard key={`booking-${index}`} booking={withCancellation(result.data, toolResults)} />
+        return result.data?.pnr_code && !hasCancellationCard(result.data.pnr_code)
+          ? <BookingCard key={`booking-${index}`} booking={result.data} />
+          : null;
+
+      case 'cancel_booking':
+        // A booking that can't be cancelled has only an error.
+        return result.data?.requires_confirmation
+          ? <CancellationCard key={result.data.cancellation_id} request={result.data} onAnswer={onAnswerCancellation} />
           : null;
 
       default:
@@ -48,7 +51,7 @@ function renderToolCards(toolResults: ToolResult[]) {
   });
 }
 
-export default function MessageBubble({ message }: MessageBubbleProps) {
+export default function MessageBubble({ message, onAnswerCancellation }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   // Flight cards and lists need the full width on phones.
   const mobileWidth = message.toolResults ? 'max-w-full' : 'max-w-[80%]';
@@ -76,7 +79,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
           {/* Rich Cards — only for assistant messages with tool results */}
           {!isUser && message.toolResults && message.toolResults.length > 0 && (
             <div className="mt-2">
-              {renderToolCards(message.toolResults)}
+              {renderToolCards(message.toolResults, onAnswerCancellation)}
             </div>
           )}
 

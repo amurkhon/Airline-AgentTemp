@@ -1,15 +1,20 @@
 import { ChatMessage } from '@/lib/types';
+import { AnswerCancellation } from '@/components/cards/CancellationCard';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
 
 interface ChatContainerProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  isRestoring: boolean;
   onSendMessage: (message: string) => void;
+  onAnswerCancellation: AnswerCancellation;
   onReset?: () => void;
 }
 
-export default function ChatContainer({ messages, isLoading, onSendMessage, onReset }: ChatContainerProps) {
+export default function ChatContainer({
+  messages, isLoading, isRestoring, onSendMessage, onAnswerCancellation, onReset,
+}: ChatContainerProps) {
   return (
     <div className="flex flex-col h-full bg-cabin">
       {/* Chat toolbar — only show when conversation has started */}
@@ -37,7 +42,9 @@ export default function ChatContainer({ messages, isLoading, onSendMessage, onRe
       <MessageList
         messages={messages}
         isLoading={isLoading}
+        isRestoring={isRestoring}
         onQuickAction={onSendMessage}
+        onAnswerCancellation={onAnswerCancellation}
       />
 
       {/* Input Area */}
