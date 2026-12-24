@@ -61,6 +61,16 @@ export function formatFlightDate(isoString: string): string {
   });
 }
 
+/** With the year, for pages where the user checks a date before a final step. */
+export function formatFlightDateLong(isoString: string): string {
+  return new Date(isoString.slice(0, 10)).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 /** Calendar days from local departure to local arrival, e.g. 1 for an overnight flight. */
 export function getArrivalDayOffset(departure: string, arrival: string): number {
   const day = (iso: string) => Date.parse(iso.slice(0, 10));

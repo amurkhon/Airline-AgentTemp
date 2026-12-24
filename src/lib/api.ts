@@ -1,4 +1,4 @@
-import { ChatRequest, ChatResponse, StoredMessage } from './types';
+import { Cancellation, ChatRequest, ChatResponse, StoredMessage } from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const REQUEST_TIMEOUT = 30000; // 30 seconds — agent with tool calls can take time
@@ -56,15 +56,21 @@ export async function fetchMessages(sessionId: string): Promise<StoredMessage[]>
   return messages;
 }
 
-/** Press a button on a cancellation request. Only "confirm" cancels the booking. */
+export function fetchCancellation(sessionId: string, id: string): Promise<Cancellation> {
+  return request(`/api/chat/cancellations/${encodeURIComponent(id)}`, { headers: { 'X-Session-ID': sessionId } });
+}
+
+/** The final buttons. The server refuses if `shownRefund` is no longer the refund. */
 export function answerCancellation(
   sessionId: string,
-  cancellationId: string,
-  answer: 'confirm' | 'decline'
-): Promise<{ status: 'cancelled' | 'kept' }> {
-  return request(`/api/chat/cancellations/${cancellationId}/${answer}`, {
+  id: string,
+  answer: 'confirm' | 'decline',
+  shownRefund: number
+): Promise<Cancellation> {
+  return request(`/api/chat/cancellations/${encodeURIComponent(id)}/${answer}`, {
     method: 'POST',
-    headers: { 'X-Session-ID': sessionId },
+    headers: { 'Content-Type': 'application/json', 'X-Session-ID': sessionId },
+    body: JSON.stringify({ expected_refund: shownRefund }),
   });
 }
 

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { ChatMessage } from '@/lib/types';
-import { AnswerCancellation } from '@/components/cards/CancellationCard';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
 import WelcomeMessage from './WelcomeMessage';
@@ -10,12 +9,9 @@ interface MessageListProps {
   isLoading: boolean;
   isRestoring: boolean;
   onQuickAction: (message: string) => void;
-  onAnswerCancellation: AnswerCancellation;
 }
 
-export default function MessageList({
-  messages, isLoading, isRestoring, onQuickAction, onAnswerCancellation,
-}: MessageListProps) {
+export default function MessageList({ messages, isLoading, isRestoring, onQuickAction }: MessageListProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -33,11 +29,13 @@ export default function MessageList({
     );
   }
 
+  // `relative` keeps the cards' sr-only text (position: absolute) inside this scroll area.
+  // Without it the text makes the whole page taller, and scrolling moves the input up.
   return (
-    <div ref={containerRef} className="flex-1 overflow-y-auto chat-scrollbar px-4 py-6">
+    <div ref={containerRef} className="relative flex-1 overflow-y-auto chat-scrollbar px-4 py-6">
       <div className="max-w-4xl mx-auto">
         {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} onAnswerCancellation={onAnswerCancellation} />
+          <MessageBubble key={message.id} message={message} />
         ))}
         {isLoading && <TypingIndicator />}
         <div ref={bottomRef} />

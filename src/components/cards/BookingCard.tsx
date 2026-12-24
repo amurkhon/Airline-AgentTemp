@@ -1,4 +1,3 @@
-import { ReactNode } from 'react';
 import { BookingResult } from '@/lib/types';
 import { formatFlightDate, formatPrice, formatStatus } from '@/lib/utils';
 import CardDetails from './CardDetails';
@@ -7,11 +6,9 @@ import FlightRoute from './FlightRoute';
 
 interface BookingCardProps {
   booking: BookingResult;
-  /** Shown below the details, e.g. buttons. */
-  children?: ReactNode;
 }
 
-export default function BookingCard({ booking, children }: BookingCardProps) {
+export default function BookingCard({ booking }: BookingCardProps) {
   const { flight, passenger } = booking;
 
   return (
@@ -31,7 +28,6 @@ export default function BookingCard({ booking, children }: BookingCardProps) {
             ['Total', booking.total_price != null ? formatPrice(booking.total_price) : null],
           ]}
         />
-        {children}
       </div>
     </div>
   );

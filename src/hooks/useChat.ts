@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { CancellationStatus, ChatMessage, StoredMessage } from '@/lib/types';
-import { answerCancellation as postAnswer, ApiError, fetchMessages, sendMessage } from '@/lib/api';
+import { ChatMessage, StoredMessage } from '@/lib/types';
+import { ApiError, fetchMessages, sendMessage } from '@/lib/api';
 import { clearSessionId, generateMessageId, getSessionId, saveSessionId } from '@/lib/utils';
 
 interface UseChatReturn {
@@ -10,7 +10,6 @@ interface UseChatReturn {
   isRestoring: boolean;
   error: string | null;
   sendUserMessage: (content: string) => Promise<void>;
-  answerCancellation: (cancellationId: string, answer: 'confirm' | 'decline') => Promise<void>;
   resetChat: () => void;
 }
 
@@ -22,16 +21,6 @@ function toChatMessage(stored: StoredMessage): ChatMessage {
     timestamp: new Date(stored.created_at),
     toolResults: stored.tool_results.length > 0 ? stored.tool_results : undefined,
   };
-}
-
-function withStatuses(messages: ChatMessage[], statuses: Map<string, CancellationStatus>): ChatMessage[] {
-  return messages.map((message) => ({
-    ...message,
-    toolResults: message.toolResults?.map((result) => {
-      const status = statuses.get(result.data?.cancellation_id);
-      return status ? { ...result, data: { ...result.data, cancellation_status: status } } : result;
-    }),
-  }));
 }
 
 export function useChat(): UseChatReturn {
@@ -125,26 +114,6 @@ export function useChat(): UseChatReturn {
     }
   }, [isLoading]);
 
-  const answerCancellation = useCallback(async (cancellationId: string, answer: 'confirm' | 'decline') => {
-    const sessionId = getSessionId();
-    if (!sessionId) throw new Error('This chat has ended');
-
-    try {
-      const { status } = await postAnswer(sessionId, cancellationId, answer);
-      setMessages((prev) => withStatuses(prev, new Map([[cancellationId, status]])));
-    } catch (err) {
-      // Refused, e.g. expired or answered in another tab: show what the server has now.
-      if (err instanceof ApiError) {
-        const stored = await fetchMessages(sessionId).catch(() => []);
-        const statuses = new Map(stored.flatMap((m) => m.tool_results)
-          .filter(({ data }) => data?.cancellation_id)
-          .map(({ data }) => [data.cancellation_id, data.cancellation_status]));
-        setMessages((prev) => withStatuses(prev, statuses));
-      }
-      throw err;
-    }
-  }, []);
-
   const resetChat = useCallback(() => {
     chatNumberRef.current += 1;
     clearSessionId();
@@ -159,7 +128,6 @@ export function useChat(): UseChatReturn {
     isRestoring,
     error,
     sendUserMessage,
-    answerCancellation,
     resetChat,
   };
 }

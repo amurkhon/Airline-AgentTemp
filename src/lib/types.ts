@@ -36,13 +36,23 @@ export interface StoredMessage {
 
 export type CancellationStatus = 'pending' | 'cancelled' | 'kept' | 'expired';
 
-/** cancel_booking result: nothing is cancelled until the user presses the button. */
+/** request_cancellation result: nothing is cancelled until the user confirms on the page. */
 export interface CancellationRequest {
   requires_confirmation: true;
-  cancellation_id: string;
   cancellation_status: CancellationStatus;
+  flight: BookedFlight;
+  refund_amount: number;
   expires_at: string;
-  booking: BookingResult;
+  cancel_url: string;
+}
+
+/** What the cancellation page shows. */
+export interface Cancellation {
+  status: CancellationStatus;
+  flight: BookedFlight;
+  passenger: string;
+  refund_amount: number;
+  expires_at: string;
 }
 
 export interface FlightResult {
@@ -64,6 +74,17 @@ export interface FlightResult {
   gate?: string | null;
 }
 
+export interface BookedFlight {
+  flight_number: string;
+  origin: string;
+  origin_city: string;
+  destination: string;
+  destination_city: string;
+  departure_time: string;
+  arrival_time: string;
+  status: string;
+}
+
 export interface BookingResult {
   pnr_code: string;
   status: string;
@@ -71,16 +92,7 @@ export interface BookingResult {
     first_name: string;
     last_name: string;
   };
-  flight: {
-    flight_number: string;
-    origin: string;
-    origin_city: string;
-    destination: string;
-    destination_city: string;
-    departure_time: string;
-    arrival_time: string;
-    status: string;
-  };
+  flight: BookedFlight;
   fare_class: string;
   seat_number: string;
   baggage_kg: number;
