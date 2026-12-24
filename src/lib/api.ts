@@ -1,4 +1,6 @@
-import { Cancellation, ChatRequest, ChatResponse, StoredMessage } from './types';
+import {
+  Airport, BookingResult, Cancellation, ChatRequest, ChatResponse, FlightResult, NewBooking, StoredMessage,
+} from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const REQUEST_TIMEOUT = 30000; // 30 seconds — agent with tool calls can take time
@@ -10,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
@@ -20,7 +22,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       // For a 422 FastAPI sends a list of field errors, not a sentence.
-      const detail = typeof body?.detail === 'string' ? body.detail : 'Invalid request — please check your message';
+      const detail = typeof body?.detail === 'string' ? body.detail : 'Invalid request — please check what you entered';
       throw new ApiError(response.status, detail);
     }
 
@@ -71,6 +73,28 @@ export function answerCancellation(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Session-ID': sessionId },
     body: JSON.stringify({ expected_refund: shownRefund }),
+  });
+}
+
+export async function fetchAirports(): Promise<Airport[]> {
+  const { airports } = await request<{ airports: Airport[] }>('/api/booking/airports');
+  return airports;
+}
+
+/** Flights that can still be booked on a date, by number or by route, with current prices. */
+export async function fetchBookableFlights(
+  search: { date: string } & ({ flight_number: string } | { origin: string; destination: string })
+): Promise<FlightResult[]> {
+  const { flights } = await request<{ flights: FlightResult[] }>(`/api/booking/flights?${new URLSearchParams(search)}`);
+  return flights;
+}
+
+/** The final button of the booking page. With a session, the assistant learns about the booking. */
+export function createBooking(sessionId: string | undefined, booking: NewBooking): Promise<BookingResult> {
+  return request('/api/booking', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(sessionId && { 'X-Session-ID': sessionId }) },
+    body: JSON.stringify(booking),
   });
 }
 

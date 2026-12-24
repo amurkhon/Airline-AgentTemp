@@ -38,6 +38,10 @@ export function formatDateTime(isoString: string): string {
   return `${formatDate(isoString)} ${formatTime(isoString)}`;
 }
 
+export function formatPassengers(count: number): string {
+  return count === 1 ? '1 passenger' : `${count} passengers`;
+}
+
 export function formatPrice(amount: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',

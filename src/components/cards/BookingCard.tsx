@@ -1,11 +1,11 @@
-import { BookingResult } from '@/lib/types';
+import { BookingDetails } from '@/lib/types';
 import { formatFlightDate, formatPrice, formatStatus } from '@/lib/utils';
 import CardDetails from './CardDetails';
 import CardHeader from './CardHeader';
 import FlightRoute from './FlightRoute';
 
 interface BookingCardProps {
-  booking: BookingResult;
+  booking: BookingDetails;
 }
 
 export default function BookingCard({ booking }: BookingCardProps) {
@@ -19,7 +19,7 @@ export default function BookingCard({ booking }: BookingCardProps) {
         <FlightRoute flight={flight} />
         <CardDetails
           items={[
-            ['Passenger', `${passenger.first_name} ${passenger.last_name}`],
+            ['Passenger', [`${passenger.first_name} ${passenger.last_name}`, ...(booking.other_passengers ?? [])].join(', ')],
             ['Flight', flight.flight_number],
             ['Date', formatFlightDate(flight.departure_time)],
             ['Seat', booking.seat_number],

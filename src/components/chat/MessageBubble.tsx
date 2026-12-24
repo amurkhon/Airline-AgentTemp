@@ -3,6 +3,7 @@ import { formatTime } from '@/lib/utils';
 import FlightCard from '@/components/cards/FlightCard';
 import FlightList from '@/components/cards/FlightList';
 import BookingCard from '@/components/cards/BookingCard';
+import BookingLinkCard from '@/components/cards/BookingLinkCard';
 import CancellationCard from '@/components/cards/CancellationCard';
 import BrandMark from '@/components/brand/BrandMark';
 
@@ -37,6 +38,12 @@ function renderToolCards(toolResults: ToolResult[]) {
         // "Not found" and error results have no pnr_code.
         return result.data?.pnr_code && !hasCancellationCard
           ? <BookingCard key={`booking-${index}`} booking={result.data} />
+          : null;
+
+      case 'prepare_booking':
+        // Missing details or a full flight have only an error.
+        return result.data?.booking_url
+          ? <BookingLinkCard key={`offer-${index}`} offer={result.data} />
           : null;
 
       case 'request_cancellation':

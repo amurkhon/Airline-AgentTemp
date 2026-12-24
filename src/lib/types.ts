@@ -50,7 +50,7 @@ export interface CancellationRequest {
 export interface Cancellation {
   status: CancellationStatus;
   flight: BookedFlight;
-  passenger: string;
+  passengers: string[];
   refund_amount: number;
   expires_at: string;
 }
@@ -85,17 +85,60 @@ export interface BookedFlight {
   status: string;
 }
 
-export interface BookingResult {
+export interface BookingDetails {
   pnr_code: string;
   status: string;
   passenger: {
     first_name: string;
     last_name: string;
   };
+  /** The rest of a group booking. Missing in chats from before group bookings. */
+  other_passengers?: string[];
   flight: BookedFlight;
   fare_class: string;
-  seat_number: string;
+  seat_number: string | null;
   baggage_kg: number;
   total_price: number | null;
   booked_at: string;
+}
+
+export type FareClass = 'economy' | 'business';
+
+/** prepare_booking result: nothing is booked until the user confirms on the page. */
+export interface BookingOffer {
+  flight: BookedFlight;
+  passengers: number;
+  fare_class: FareClass;
+  total_price: number;
+  booking_url: string;
+}
+
+export interface Airport {
+  code: string;
+  name: string;
+  city: string;
+  country: string;
+}
+
+export interface PassengerName {
+  first_name: string;
+  last_name: string;
+}
+
+export interface NewBooking {
+  idempotency_key: string;
+  flight_number: string;
+  date: string;
+  fare_class: FareClass;
+  passengers: PassengerName[];
+  /** What the page showed. The server refuses if the price has changed. */
+  expected_total: number;
+}
+
+export interface BookingResult {
+  pnr_code: string;
+  flight: BookedFlight;
+  fare_class: FareClass;
+  passengers: string[];
+  total_price: number;
 }

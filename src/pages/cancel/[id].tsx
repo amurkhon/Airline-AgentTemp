@@ -96,7 +96,7 @@ interface DetailsProps {
 }
 
 function Details({ cancellation, isSending, onAnswer }: DetailsProps) {
-  const { flight, passenger, status } = cancellation;
+  const { flight, passengers, status } = cancellation;
   const refund = formatPrice(cancellation.refund_amount);
   const title = {
     pending: 'Cancel this booking?',
@@ -120,8 +120,8 @@ function Details({ cancellation, isSending, onAnswer }: DetailsProps) {
           </dd>
         </div>
         <div>
-          <dt className="text-muted">Passenger</dt>
-          <dd className="font-medium">{passenger}</dd>
+          <dt className="text-muted">{passengers.length === 1 ? 'Passenger' : 'Passengers'}</dt>
+          {passengers.map((name, i) => <dd key={i} className="font-medium">{name}</dd>)}
         </div>
         {(status === 'pending' || status === 'cancelled') && (
           <div>
