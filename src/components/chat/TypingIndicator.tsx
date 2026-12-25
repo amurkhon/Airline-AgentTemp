@@ -7,6 +7,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_passenger_bookings: 'Loading your bookings…',
   prepare_booking: 'Checking seats and the price…',
   request_cancellation: 'Preparing the cancellation…',
+  search_policies: 'Checking our policies…',
 };
 
 /** Shown in the assistant's bubble until the first words arrive. */
