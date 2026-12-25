@@ -4,7 +4,12 @@ export interface ChatMessage {
   content: string;
   timestamp: Date;
   toolResults?: ToolResult[];
+  /** The reply is still arriving and not saved on the server yet. */
   isLoading?: boolean;
+  /** While loading: the tool that is running now. */
+  runningTool?: string;
+  /** The server didn't save this message; the user can send it again. */
+  isFailed?: boolean;
 }
 
 export interface ChatRequest {
@@ -19,6 +24,13 @@ export interface ChatResponse {
   tool_calls_made: string[];
   tool_results: ToolResult[];
 }
+
+/** Events of POST /api/chat/stream before the final `done` or `error`. */
+export type ChatStreamEvent =
+  | { type: 'token'; text: string }
+  /** Text that came before it isn't part of the reply. */
+  | { type: 'tool_start'; tool: string }
+  | { type: 'tool_result'; tool: string; data: ToolResult['data'] };
 
 export interface ToolResult {
   tool: string;

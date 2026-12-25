@@ -3,7 +3,7 @@ import ChatContainer from '@/components/chat/ChatContainer';
 import { useChat } from '@/hooks/useChat';
 
 export default function ChatPage() {
-  const { messages, isLoading, isRestoring, error, resetChat, sendUserMessage } = useChat();
+  const { messages, isLoading, isRestoring, error, sendError, resetChat, retry, sendUserMessage } = useChat();
 
   return (
     <Layout mode="chat">
@@ -28,6 +28,8 @@ export default function ChatPage() {
         messages={messages}
         isLoading={isLoading}
         isRestoring={isRestoring}
+        sendError={sendError}
+        onRetry={retry}
         onSendMessage={sendUserMessage}
         onReset={resetChat}
       />

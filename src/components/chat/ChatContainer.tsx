@@ -6,11 +6,15 @@ interface ChatContainerProps {
   messages: ChatMessage[];
   isLoading: boolean;
   isRestoring: boolean;
+  sendError: string | null;
+  onRetry: () => void;
   onSendMessage: (message: string) => void;
   onReset?: () => void;
 }
 
-export default function ChatContainer({ messages, isLoading, isRestoring, onSendMessage, onReset }: ChatContainerProps) {
+export default function ChatContainer({
+  messages, isLoading, isRestoring, sendError, onRetry, onSendMessage, onReset,
+}: ChatContainerProps) {
   return (
     <div className="flex flex-col h-full bg-cabin">
       {/* Chat toolbar — only show when conversation has started */}
@@ -39,6 +43,8 @@ export default function ChatContainer({ messages, isLoading, isRestoring, onSend
         messages={messages}
         isLoading={isLoading}
         isRestoring={isRestoring}
+        sendError={sendError}
+        onRetry={onRetry}
         onQuickAction={onSendMessage}
       />
 

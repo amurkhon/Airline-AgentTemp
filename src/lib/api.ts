@@ -1,15 +1,24 @@
 import {
-  Airport, BookingResult, Cancellation, ChatRequest, ChatResponse, FlightResult, NewBooking, StoredMessage,
+  Airport, BookingResult, Cancellation, ChatRequest, ChatResponse, ChatStreamEvent, FlightResult, NewBooking,
+  StoredMessage,
 } from './types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-const REQUEST_TIMEOUT = 30000; // 30 seconds — agent with tool calls can take time
+const REQUEST_TIMEOUT = 30000; // 30 seconds; for a chat reply, without any new data
 
 /** The server answered with an error status. `detail` is written for the user. */
 export class ApiError extends Error {
   constructor(public status: number, public detail: string) {
     super(detail);
   }
+}
+
+async function checkStatus(response: Response): Promise<void> {
+  if (response.ok) return;
+  const body = await response.json().catch(() => null);
+  // For a 422 FastAPI sends a list of field errors, not a sentence.
+  const detail = typeof body?.detail === 'string' ? body.detail : 'Invalid request — please check what you entered';
+  throw new ApiError(response.status, detail);
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -19,13 +28,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     const response = await fetch(`${API_URL}${path}`, { ...init, signal: controller.signal });
 
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      // For a 422 FastAPI sends a list of field errors, not a sentence.
-      const detail = typeof body?.detail === 'string' ? body.detail : 'Invalid request — please check what you entered';
-      throw new ApiError(response.status, detail);
-    }
-
+    await checkStatus(response);
     return await response.json();
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -43,12 +46,60 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
-export function sendMessage(body: ChatRequest): Promise<ChatResponse> {
-  return request('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+/**
+ * Send a message and get the reply while it is written. Resolves once the server
+ * has saved the turn. `signal` stops the reply, and the server then saves nothing.
+ *
+ * With fetch, because EventSource can't send a POST.
+ */
+export async function streamMessage(
+  body: ChatRequest,
+  onEvent: (event: ChatStreamEvent) => void,
+  signal: AbortSignal
+): Promise<ChatResponse> {
+  const idle = new AbortController();
+  let timeoutId = setTimeout(() => idle.abort(), REQUEST_TIMEOUT);
+
+  try {
+    const response = await fetch(`${API_URL}/api/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.any([signal, idle.signal]),
+    });
+    await checkStatus(response);
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error('The connection was lost');
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => idle.abort(), REQUEST_TIMEOUT);
+
+      // A chunk can end in the middle of an event, or of a letter.
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop()!;
+
+      for (const event of events) {
+        const [, type, json] = event.match(/^event: (.*)\ndata: (.*)$/)!;
+        const data = JSON.parse(json);
+        if (type === 'done') return data;
+        if (type === 'error') throw new Error(data.detail);
+        onEvent({ type, ...data });
+      }
+    }
+  } catch (err) {
+    if (idle.signal.aborted) throw new Error('The server took too long to respond');
+    // fetch and the reader report every network problem as a TypeError
+    if (err instanceof TypeError) throw new Error('Cannot connect to the server');
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export async function fetchMessages(sessionId: string): Promise<StoredMessage[]> {

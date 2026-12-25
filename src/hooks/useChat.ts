@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ChatMessage, StoredMessage } from '@/lib/types';
-import { ApiError, fetchMessages, sendMessage } from '@/lib/api';
+import { ChatMessage, ChatStreamEvent, StoredMessage } from '@/lib/types';
+import { ApiError, fetchMessages, streamMessage } from '@/lib/api';
 import { clearSessionId, generateMessageId, getSessionId, saveSessionId } from '@/lib/utils';
 
 interface UseChatReturn {
@@ -8,8 +8,12 @@ interface UseChatReturn {
   isLoading: boolean;
   /** True until the stored conversation, if any, has been loaded. */
   isRestoring: boolean;
+  /** The stored conversation could not be loaded. */
   error: string | null;
+  /** The last message got no reply. `retry` sends it again. */
+  sendError: string | null;
   sendUserMessage: (content: string) => Promise<void>;
+  retry: () => Promise<void>;
   resetChat: () => void;
 }
 
@@ -23,14 +27,35 @@ function toChatMessage(stored: StoredMessage): ChatMessage {
   };
 }
 
+/** The assistant's message after one more event of the stream. */
+function applyEvent(message: ChatMessage, event: ChatStreamEvent): ChatMessage {
+  switch (event.type) {
+    case 'token':
+      return { ...message, content: message.content + event.text, runningTool: undefined };
+    case 'tool_start':
+      return { ...message, content: '', runningTool: event.tool };
+    case 'tool_result':
+      return {
+        ...message,
+        runningTool: undefined,
+        toolResults: [...(message.toolResults ?? []), { tool: event.tool, data: event.data }],
+      };
+  }
+}
+
 export function useChat(): UseChatReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRestoring, setIsRestoring] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   // Goes up with every "New Chat", so a late reply to the old chat is ignored.
   const chatNumberRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Leaving the page stops the reply.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   // The conversation lives on the server: load it after a page refresh.
   useEffect(() => {
@@ -61,64 +86,96 @@ export function useChat(): UseChatReturn {
   }, []);
 
   const sendUserMessage = useCallback(async (content: string) => {
-    if (!content.trim() || isLoading) return;
+    const text = content.trim();
+    if (!text || isLoading) return;
     const chatNumber = chatNumberRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-    // Clear any previous error
+    const userMessage: ChatMessage = { id: generateMessageId(), role: 'user', content: text, timestamp: new Date() };
+    const replyId = generateMessageId();
+    const reply: ChatMessage = { id: replyId, role: 'assistant', content: '', timestamp: new Date(), isLoading: true };
+
     setError(null);
-
-    // 1. Add user message to UI
-    const userMessage: ChatMessage = {
-      id: generateMessageId(),
-      role: 'user',
-      content: content.trim(),
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, userMessage]);
-
-    // 2. Call the API
+    setSendError(null);
     setIsLoading(true);
+    setMessages((prev) => [...prev, userMessage, reply]);
+
+    const updateReply = (update: (message: ChatMessage) => ChatMessage) =>
+      setMessages((prev) => prev.map((message) => (message.id === replyId ? update(message) : message)));
 
     try {
-      const response = await sendMessage({ message: content.trim(), session_id: getSessionId() });
-      if (chatNumber !== chatNumberRef.current) return;
+      const response = await streamMessage(
+        { message: text, session_id: getSessionId() },
+        (event) => { if (!controller.signal.aborted) updateReply((message) => applyEvent(message, event)); },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
 
-      // 3. The server creates the session with the first message
+      // The server creates the session with the first message
       saveSessionId(response.session_id);
-
-      // 4. Add assistant message to UI
-      const assistantMessage: ChatMessage = {
-        id: generateMessageId(),
+      updateReply(() => ({
+        id: replyId,
         role: 'assistant',
         content: response.response,
         timestamp: new Date(),
         toolResults: response.tool_results.length > 0 ? response.tool_results : undefined,
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-
+      }));
     } catch (err) {
-      if (chatNumber !== chatNumberRef.current) return;
-      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-      setError(errorMessage);
-
-      // Add error message as assistant message so user sees it in chat
-      const errorBubble: ChatMessage = {
-        id: generateMessageId(),
-        role: 'assistant',
-        content: `⚠️ Sorry, I encountered an error: ${errorMessage}\n\nPlease try again or check if the backend server is running.`,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, errorBubble]);
+      if (controller.signal.aborted) return;
+      // The server saved nothing, so half a reply must not stay on the screen.
+      setMessages((prev) => prev
+        .filter((message) => message.id !== replyId)
+        .map((message) => (message.id === userMessage.id ? { ...message, isFailed: true } : message)));
+      setSendError(err instanceof Error ? err.message : 'An unexpected error occurred');
     } finally {
       if (chatNumber === chatNumberRef.current) setIsLoading(false);
     }
   }, [isLoading]);
 
+  const retry = useCallback(async () => {
+    const failed = messages.at(-1);
+    if (!failed?.isFailed || isLoading) return;
+    const chatNumber = chatNumberRef.current;
+    const sessionId = getSessionId();
+
+    // The connection may have broken after the server saved the turn. Then show that
+    // reply: sending the message again would put it into the conversation twice.
+    if (sessionId) {
+      setIsLoading(true);
+      try {
+        const stored = await fetchMessages(sessionId);
+        if (chatNumber !== chatNumberRef.current) return;
+        const storedByUser = stored.filter((message) => message.role === 'user');
+        const savedBefore = messages.filter((message) => message.role === 'user' && !message.isFailed).length;
+        if (storedByUser.length > savedBefore && storedByUser.at(-1)?.content === failed.content) {
+          setMessages(stored.map(toChatMessage));
+          setSendError(null);
+          return;
+        }
+      } catch (err) {
+        if (chatNumber !== chatNumberRef.current) return;
+        // 404: the server doesn't know the session, so nothing was saved in it.
+        if (!(err instanceof ApiError && err.status === 404)) {
+          setSendError(err instanceof Error ? err.message : 'An unexpected error occurred');
+          return;
+        }
+      } finally {
+        if (chatNumber === chatNumberRef.current) setIsLoading(false);
+      }
+    }
+
+    setMessages((prev) => prev.filter((message) => message.id !== failed.id));
+    await sendUserMessage(failed.content);
+  }, [messages, isLoading, sendUserMessage]);
+
   const resetChat = useCallback(() => {
     chatNumberRef.current += 1;
+    abortRef.current?.abort();
     clearSessionId();
     setMessages([]);
     setError(null);
+    setSendError(null);
     setIsLoading(false);
   }, []);
 
@@ -127,7 +184,9 @@ export function useChat(): UseChatReturn {
     isLoading,
     isRestoring,
     error,
+    sendError,
     sendUserMessage,
+    retry,
     resetChat,
   };
 }

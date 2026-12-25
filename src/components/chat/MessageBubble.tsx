@@ -6,12 +6,13 @@ import BookingCard from '@/components/cards/BookingCard';
 import BookingLinkCard from '@/components/cards/BookingLinkCard';
 import CancellationCard from '@/components/cards/CancellationCard';
 import BrandMark from '@/components/brand/BrandMark';
+import TypingIndicator from './TypingIndicator';
 
 interface MessageBubbleProps {
   message: ChatMessage;
 }
 
-function renderToolCards(toolResults: ToolResult[]) {
+function renderToolCards(toolResults: ToolResult[], isLoading = false) {
   // One card for a cancellation: the lookup before it would later still say "Confirmed".
   const hasCancellationCard = toolResults.some(
     ({ tool, data }) => tool === 'request_cancellation' && data?.requires_confirmation
@@ -42,13 +43,14 @@ function renderToolCards(toolResults: ToolResult[]) {
 
       case 'prepare_booking':
         // Missing details or a full flight have only an error.
-        return result.data?.booking_url
+        // While loading nothing is saved, and opening the page would stop the reply.
+        return result.data?.booking_url && !isLoading
           ? <BookingLinkCard key={`offer-${index}`} offer={result.data} />
           : null;
 
       case 'request_cancellation':
         // A booking that can't be cancelled has only an error.
-        return result.data?.requires_confirmation
+        return result.data?.requires_confirmation && !isLoading
           ? <CancellationCard key={`cancellation-${index}`} request={result.data} />
           : null;
 
@@ -78,15 +80,19 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
               : 'bg-surface rounded-bl-md border border-line'
           }`}>
             {/* Render message content with line breaks */}
-            <div className="text-sm leading-relaxed whitespace-pre-wrap">
-              {message.content}
-            </div>
+            {message.isLoading && !message.content ? (
+              <TypingIndicator tool={message.runningTool} />
+            ) : (
+              <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                {message.content}
+              </div>
+            )}
           </div>
 
           {/* Rich Cards — only for assistant messages with tool results */}
           {!isUser && message.toolResults && message.toolResults.length > 0 && (
             <div className="mt-2">
-              {renderToolCards(message.toolResults)}
+              {renderToolCards(message.toolResults, message.isLoading)}
             </div>
           )}
 
